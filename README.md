@@ -1,14 +1,44 @@
-# MALD aerial litter benchmark · anonymous review candidate v1
-562 aerial images with 6,114 paired object annotations in five classes. The same image collection supports two independent protocols.
+# MALD | Multi-Altitude Aerial Litter Dataset
 
-## Images and labels
-Extract all six images-NN.zip archives into the repository root. Each archive contributes a disjoint subset to images/. Match the filename stem to image_id in image_splits.csv and the top-level key in annotations.json. Images use original dimensions and decoded RGB values. Object IDs start at 1 within each image. HBB has two opposite corners, OBB has four consecutive vertices. Coordinates are absolute pixels from the top left. An empty array denotes a labeled image with no objects. Class IDs 0–4 are bottle, cup, paper, other_waste, bag. Paper cups follow the paper class.
+MALD contains 562 full-resolution images, 6,114 paired annotations, 15 sites, 198 still photographs and 364 frames from 30 videos. Each occurrence in an image is counted separately. The benchmark covers known sites (SS), altitude transfer (CH) and held-out sites (CS-5). The three protocols reuse the same images and must be evaluated separately.
 
-## Protocols
-SS-01/02/03 = same-site training/validation/test. CH-01/02/03 = height protocol training/validation/test. Use one protocol at a time. Split originals before tiling. The training data cover sites represented in the SS test set. CH reserves low-altitude reference images for testing, selects models on held-out 20 m images and includes all 30 m images in the test set. Capture group definitions are protocol-specific. Height is relative to takeoff where recorded. height_evidence distinguishes direct DJI readings, ground-registration inference, time-bracket inference and object-size proxies. Filter by evidence for sensitivity analyses.
+## Files and identifiers
 
-## Object size and evaluation
-objects.csv records original annotation area (pixel²), its square root (pixels), and size group for each task. HBB boundaries are 32 and 56, OBB boundaries are 24 and 40. Both endpoints belong to medium. All views of the same original inherit its split. Run python rebuild_tables.py to reproduce A1–A3. For the benchmark, map tile predictions to original coordinates and merge duplicate same-class boxes before scoring. See evaluate.py --help for scoring stitched predictions. Dataset checksum files identify the exact release candidates.
+- image_splits.csv records anonymous image IDs, site codes, capture groups, width, height, nominal altitude, evidence, anonymized image hashes and SS/CH assignments.
+- cs5_splits.csv gives five assignments per original, keyed by image_id. Each fold uses nine sites for training, three for validation and three for testing. Each image is tested once.
+- annotations.json is keyed by image_id. Each object has an object_id unique within its image. An empty list is a labeled background image. Coordinates are absolute pixels from the top left. HBB uses two opposite corners, OBB uses four consecutive vertices.
+- Class IDs from 0 through 4 denote bottle, cup, paper, other_waste and bag, respectively. Paper cups belong to paper.
+- objects.csv gives original-image areas, square-root scales and size bins. HBB area is width times height. OBB area uses the shoelace formula on the four vertices. The boundaries are 32 and 56 pixels for HBB, 24 and 40 pixels for OBB. Both limits are included in the medium group. Never reassign size from a tile or detection.
+- image_volumes.csv indexes the six separate image volumes. IMAGE_SHA256SUMS.txt covers these archives. The metadata package does not contain photographs. If authorized image volumes are available, extract all six in the same directory to populate images/.
 
-## Distribution status
-Local anonymous-review candidate. Data distribution and reuse terms require rights-holder approval before public release. The release contains site and acquisition-group codes and nominal heights for replication.
+## Evaluation
+
+Use Python 3.10 or later. Run these commands from the metadata directory.
+
+~~~sh
+python -m pip install -r requirements.txt
+python rebuild_tables.py
+python evaluate.py predictions.json --split SS-03 --task obb
+python evaluate.py predictions.json --split CH-03 --task hbb
+python evaluate.py predictions.json --split CS5-F1-test --task hbb
+~~~
+
+Each example needs its own predictions. Supply every assigned image ID, including empty arrays when the detector reported no boxes. Each array item has integer class_id, numeric score, and points (four ordered corner pairs in original pixels, optionally repeating the first point at the end). Example of the record format for one image:
+
+~~~json
+{"MALD0001": [{"class_id": 0, "score": 0.8, "points": [[1,2],[1,8],[9,8],[9,2]]}]}
+~~~
+
+Split before tiling. Use 1024-pixel windows, stride 820 and edge alignment, keeping empty tiles and annotations with at least 10% visible area. Add the tile offsets and perform class-wise suppression at IoU 0.50 before running the evaluator. Submit candidates down to confidence 0.001. Preserve prediction order for equal scores.
+
+SS-01/02/03 and CH-01/02/03 denote training/validation/test. SS separates still photographs and whole videos. CH trains on 5/10/15 m images and validates at 20 m. All five heights appear in the test set. CS5-F1-test through CS5-F5-test are evaluated independently. Use -val instead of -test to score validation images. Select checkpoints on validation only. The published CS-5 configuration uses YOLO11s-HBB with seed 42, AdamW, lr0 0.001111, batch 16, 8 workers and 100 epochs per fold. Select the highest whole-image validation mAP50:95.
+
+Outputs are fractions. AP uses class-specific one-to-one matching and a 101-point precision envelope at ten IoUs from 0.50 through 0.95. Report AP50, AP75 and AP50:95. Fixed counts use confidence >= 0.25 and IoU >= 0.50. The micro section uses pooled counts. The confusion matrix permits cross-class matches and uses predictions as rows, ground truth as columns, with background last. Transpose to display ground truth as rows.
+
+A1 to A3 summarize SS and CH. A4 covers all 15 CS-5 partitions. reference_yolo11s_hbb.csv gives whole-image reference scores. CH-03 is YOLO11s-HBB. Average the five fold AP values equally. Report pooled object recall separately.
+
+## Height evidence and release status
+
+The bins represent nominal heights, with boundaries 7.5, 12.5, 17.5 and 25 m. The higher bin includes its lower boundary. DJI XMP denotes relative height above takeoff, not terrain clearance. For frames, the assignment sources are ground registration (215), time brackets (10) or object-size proxies (139). Use only DJI XMP for the direct-record sensitivity analysis. Interpret altitude comparisons in light of site composition and size-group changes.
+
+Anonymous review materials. Image access and redistribution terms are separate from these evaluation files.

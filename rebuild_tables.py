@@ -32,3 +32,18 @@ save('A1.csv',['split','images','bottle','cup','paper','other_waste','bag','inst
 save('A2.csv',['split','height_m','images','instances'],a2)
 save('A3.csv',['split','HBB_S','HBB_M','HBB_L','OBB_S','OBB_M','OBB_L'],a3)
 
+
+folds=rows('cs5_splits.csv')
+assert len(folds)==562 and {r['image_id'] for r in folds}==set(annotations)
+a4=[]
+for i in range(1,6):
+ field='CS5_fold'+str(i)
+ for site in set(r['site'] for r in folds):
+  assert len(set(r[field] for r in folds if r['site']==site))==1
+ for part,n in zip(['train','val','test'],[9,3,3]):
+  group=[r for r in folds if r[field]==part]
+  assert len(set(r['site'] for r in group))==n
+  counts=Counter(roster[r['image_id'],obj['object_id']]['hbb_size'] for r in group for obj in annotations[r['image_id']])
+  a4.append([i,part,n,len(group),sum(counts.values()),counts['small'],counts['medium'],counts['large']])
+assert all(sum(r['CS5_fold'+str(i)]=='test' for i in range(1,6))==1 for r in folds)
+save('A4.csv',['fold','split','sites','images','objects','HBB_S','HBB_M','HBB_L'],a4)

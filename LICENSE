@@ -1,0 +1,12 @@
+MALD v1.0.0 — dataset license
+
+MALD Benchmark licenses the public images, annotations, split assignments and dataset metadata in this distribution under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+You may share and adapt these materials for any purpose, including commercially, under the terms of that license. Give appropriate credit, provide a link to the license and indicate whether you made changes. Do not suggest endorsement by the licensor. The legal code governs.
+
+Attribution: MALD Benchmark, Multi-Altitude Aerial Litter Dataset (MALD), v1.0.0.
+Source: https://github.com/mald-benchmark/MALD
+License: https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+The data license does not grant rights in third-party marks or privacy rights. The included scripts are outside the scope of this data license.
